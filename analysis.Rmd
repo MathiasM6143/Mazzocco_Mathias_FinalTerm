@@ -11,3 +11,47 @@ knitr::opts_chunk$set(echo = TRUE)
 ```
 
 
+Part 1: Data import, dimensions, and summaries
+
+```{r}
+#Reading the data and labels
+data <- read.csv("./data/data.csv", row.names = 1)
+labels <- read.csv("./data/labels.csv", row.names = 1)
+head(data)
+head(labels)
+
+#Check if IDs are missing, duplicated, or mismatched:
+check_ids <- function(file, ids) {
+  if (any(is.na(ids))) {
+    stop(paste(sum(is.na(ids)), "sample ids are missing from", file))
+  }
+  if (!length(ids) == length(unique(ids))) {
+    stop(paste(file, "has", length(ids)-length(unique(ids)), "duplicate ids"))
+  }
+  return(paste("None of your ids are missing or duplicate"))
+}
+check_ids("data.csv", rownames(data))
+check_ids("data.csv", c(NA, NA, "6", "7", "9")) #check for missing values
+check_ids("data.csv", c("6", "9", "5", "5")) #check for duplicated values
+
+if (!setequal(rownames(data), rownames(labels))) {
+  stop(paste("Sample IDs don't match between files"))
+} else {
+  labels <- labels[rownames(data), , drop = FALSE]
+  identical(rownames(data), rownames(labels))
+}
+
+# Summary of data
+dim(data) #There was 801 samples, 20531 expression factors.
+labels %>% group_by(Class) %>% group_keys #Tells me there are 5 classes and what they are
+head(data)
+sum(is.na(data)) #Number of missing expression values is 0
+sum(is.na(labels)) #Number of missing labels is 0
+
+#Confirm that expression measurements are numeric
+all(sapply(data, is.numeric)) #TRUE
+
+#Table of sample counts by cancer type and saved to results/cancer_sample_counts.csv
+labels %>% count(Class) %>% write.csv("./results/cancer_sample_counts.csv")
+```
+
