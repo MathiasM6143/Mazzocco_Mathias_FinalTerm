@@ -42,6 +42,7 @@ if (!setequal(rownames(data), rownames(labels))) {
 }
 
 # Summary of data
+library(dplyr)
 dim(data) #There was 801 samples, 20531 expression factors.
 labels %>% group_by(Class) %>% group_keys #Tells me there are 5 classes and what they are
 head(data)
@@ -65,36 +66,60 @@ top_genes <- names(sort(gene_vars, decreasing = TRUE))
 top1 <- top_genes[1]
 top2 <- top_genes[2]
 
+#Plotting 2.1
+library(ggplot2)
+
 plot_df <- data.frame(
   x = data[, top1],
   y = data[, top2],
   cancerclass = labels[rownames(data), "Class"]
 )
 
-plot_2.1 <- ggplot(plot_df, aes(x = x, y = y, color = cancerclass)) + geom_point() + labs(title = "Scatter plot of two variable features", x = "PC1", y = "PC2") + 
-  theme_minimal()
+plot_2.1 <- ggplot(plot_df, aes(x = x, y = y, color = cancerclass)) + geom_point() + labs(title = "Scatter plot of two variable features", x = paste(top1, "expression"), y = paste(top2, "expression")) + theme_minimal()
 ggsave("./figures/top_two_variable_genes.pdf", plot_2.1)
+plot_2.1
 ```
+There is considerable overlap between all the cancer classes except for PRAD which has high values of expression for gene_9176 and gene_9175.
 
+2.2 Two-dimensional PCA plot
+```{r}
+top50 <- top_genes[1:50]
 
-
-
-### Have to fix 
 pca <- prcomp(
-  data,
+  data[, top50],
   center = TRUE,
-  scale. = FALSE
+  scale. = TRUE
 )
-plot_2.1 <- ggplot(pca_df, aes(PC1, PC2, color = cancerclass)) + geom_point() +
-  labs(title = "Scatter plot of two variable features", x = "PC1", y = "PC2") + 
-  theme_minimal()
-ggsave("./figures/top_two_variable_genes.pdf", plot_2.1)
 
-KIRC and PRAD are quite separated from the other cancer types with KIRC seen 
-mostly at high values of PC1 and average values of PC2 and PRAD at high values 
-of PC2 and low values of PC1. BRCA1 and COAD both overlap decently with LUAD 
-but not with each other, but the overlap isn't too great. 
-###
+pca_df <- as.data.frame(pca$x)
+pca_df$cancerclass <- labels[rownames(pca_df), "Class"]
+
+var_exp <- 100 * pca$sdev^2 / sum(pca$sdev^2)
+
+plot_2.2 <-ggplot(pca_df, aes(PC1, PC2, color = cancerclass)) +
+  geom_point() + labs(title = "PCA of the top 50 highest variance features",
+  x = sprintf("PC1 (%.1f%%)", var_exp[1]),
+  y = sprintf("PC2 (%.1f%%)", var_exp[2]), color = "Cancer Type") +
+  theme_classic()
+ggsave("./figures/pca_cancer_types.pdf", plot_2.2)
+plot_2.2
+```
+PC1 explains 29.5% of variance while the second component explains 24.9%. PRAD 
+separates the most completely from all the other cancer types. KIRC also for the most
+part separates quite well. COAD and LUAD overlap quite a lot while the upper region 
+of BRCA also overlaps with LUAD but the majority of them are grouped together in a
+place distinct from LUAD.
+
+2.3 Distribution of one feature
+```{r}
+plot_2.3 <- ggplot(plot_df, aes(x = cancerclass, y = x, fill = cancerclass)) +
+  geom_boxplot() + labs(title = paste("Highest-variance feature", top1, "grouped by cancer type"), x = "cancer class", y = paste("Expression of", top1)) + theme_minimal()
+plot_2.3
+ggsave("figures/variable_gene_by_cancer.pdf", plot_2.3)
+```
+PRAD showed a much higher expression level than any of the other cancer types while LUAD and KIRC showed almost no expression and overlapped a lot.
+
+
 
 
 
