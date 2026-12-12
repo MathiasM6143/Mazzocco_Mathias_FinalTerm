@@ -55,3 +55,54 @@ all(sapply(data, is.numeric)) #TRUE
 labels %>% count(Class) %>% write.csv("./results/cancer_sample_counts.csv")
 ```
 
+Part 2: Visualizations with ggplot2 and PCA
+
+2.1 Scatter plot of two variable features
+```{r}
+#Ranking features by variance
+gene_vars <- apply(data, 2, var)
+top_genes <- names(sort(gene_vars, decreasing = TRUE))
+top1 <- top_genes[1]
+top2 <- top_genes[2]
+
+plot_df <- data.frame(
+  x = data[, top1],
+  y = data[, top2],
+  cancerclass = labels[rownames(data), "Class"]
+)
+
+plot_2.1 <- ggplot(plot_df, aes(x = x, y = y, color = cancerclass)) + geom_point() + labs(title = "Scatter plot of two variable features", x = "PC1", y = "PC2") + 
+  theme_minimal()
+ggsave("./figures/top_two_variable_genes.pdf", plot_2.1)
+```
+
+
+
+
+### Have to fix 
+pca <- prcomp(
+  data,
+  center = TRUE,
+  scale. = FALSE
+)
+plot_2.1 <- ggplot(pca_df, aes(PC1, PC2, color = cancerclass)) + geom_point() +
+  labs(title = "Scatter plot of two variable features", x = "PC1", y = "PC2") + 
+  theme_minimal()
+ggsave("./figures/top_two_variable_genes.pdf", plot_2.1)
+
+KIRC and PRAD are quite separated from the other cancer types with KIRC seen 
+mostly at high values of PC1 and average values of PC2 and PRAD at high values 
+of PC2 and low values of PC1. BRCA1 and COAD both overlap decently with LUAD 
+but not with each other, but the overlap isn't too great. 
+###
+
+
+
+
+
+
+
+
+
+
+
