@@ -27,7 +27,7 @@ results/knn_raw_vs_filtered_metrics.csv, results/knn_raw_vs_filtered_confusion.c
 results/sessionInfo.txt, figures/top_two_variable_genes.pdf,figures/pca_cancer_types.pdf, 
 figures/variable_gene_by_cancer.pdf
 
-##AI use:
+## AI use:
 AI was used to help explain what the question was asking. It also was used for debugging whenever
 I couldn't figure out what was going wrong. In addition, it was useful in finding specific 
 commands that were needed in specific cases, like when I needed a command that would allow for the 
