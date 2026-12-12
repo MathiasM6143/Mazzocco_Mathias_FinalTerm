@@ -53,7 +53,7 @@ sum(is.na(labels)) #Number of missing labels is 0
 all(sapply(data, is.numeric)) #TRUE
 
 #Table of sample counts by cancer type and saved to results/cancer_sample_counts.csv
-labels %>% count(Class) %>% write.csv("./results/cancer_sample_counts.csv")
+labels %>% count(Class) %>% write.csv("./results/cancer_sample_counts.csv", row.names = FALSE)
 ```
 
 Part 2: Visualizations with ggplot2 and PCA
@@ -119,13 +119,185 @@ ggsave("figures/variable_gene_by_cancer.pdf", plot_2.3)
 ```
 PRAD showed a much higher expression level than any of the other cancer types while LUAD and KIRC showed almost no expression and overlapped a lot.
 
+Part 3: Functions, conditionals, loops, filtering, and grouping
 
+3.1 Write and test a function
+```{r}
+expression_category <- function(x) {
+  if (!is.numeric(x)) {
+    stop("x must be numeric")
+  }
+  if (length(x) != 1) {
+    stop("x must be a single value")
+  }
+  if (is.na(x)) {
+    return(NA_character_)
+  }
+  if (!is.finite(x)) {
+    stop("x must be finite")
+  }
+  if (x < 0) {
+    stop("x can't be negative")
+  }
+  if (x < 5) {
+    return("low")
+  } else if (x < 10) {
+    return("medium")
+  } else {
+    return("high")
+  }
+}
+sapply(c(0, 4.99, 5, 9.99, 10, 20, NA_real_), expression_category) #comes out as "low" "low" "medium" "medium" "high" "high" NA
+try(expression_category(-1)) # says x can't be negative
+try(expression_category(Inf)) # says x must be finite
+try(expression_category("five")) # says x must be numeric 
+try(expression_category(c(1,2))) # says x must be a single value
+```
 
+3.2 Apply the function and filter samples
+```{r}
+category_df <- data.frame(
+  sample_id = rownames(data),
+  cancer_type = labels[rownames(data), "Class"],
+  expression = data[, top1]
+)
 
+category_df$expression_category <- NA_character_
+for (i in 1:length(category_df$sample_id)) {
+  category_df$expression_category[i] <- expression_category(category_df$expression[i])
+}
+high_samples <- category_df %>% filter(expression_category == "high")
+write.csv(high_samples, "results/high_expression_samples.csv", row.names = FALSE)
+head(high_samples)
+```
 
+3.3 Group and summarize
+```{r}
+types <- unique(category_df$cancer_type)
+exp_cat <- c("low", "medium", "high")
 
+exp_cat_table <- matrix(0, nrow = length(types), ncol = length(exp_cat), dimnames = list(types, exp_cat))
 
+observed <- category_df %>% count(cancer_type, expression_category)
 
+for (r in 1:nrow(observed)) {
+  exp_cat_table[observed$cancer_type[r], observed$expression_category[r]] <- observed$n[r]
+}
+exp_cat_table
+write.csv(exp_cat_table, "results/expression_category_counts.csv")
+
+colSums(exp_cat_table) #Counts are low = 633, medium = 29, high = 139
+```
+The cutoffs aren't validated biological or clinical boundaries but rather cutoffs to make the programming easier. The scientists didn't test to see and say that specifically 10 is when expression goes from medium to high. In addition, putting expression in these broad categories isn't indicative of the data as something that is 5 and 9.99999 are both medium expression while 10 is high expression when 9.99999 and 10 are essentially the same expression values. 
+
+Part 4: k-NN classification with raw vs filtered data
+
+4.1 Shared train/test split using caret
+```{r}
+library(caret)
+set.seed(42)
+
+train_idx <- createDataPartition(
+  labels$Class,
+  p = 0.7,
+  list = FALSE
+)
+
+train_data <- data[train_idx,]
+test_data <- data[-train_idx,]
+
+train_labels <- labels$Class[train_idx]
+test_labels  <- labels$Class[-train_idx]
+
+split_counts <- data.frame(
+  cancer_type = names(table(labels$Class)),
+  n_train <- as.vector(table(train_labels)),
+  n_test <- as.vector(table(test_labels))
+)
+colnames(split_counts)[2] <- "Training samples"
+colnames(split_counts)[3] <- "Test samples"
+split_counts
+```
+The train/test counts are the following: BRCA has 210 train: 90 test, COAD has 55 train: 23 test, KIRC has 103 train: 43 test, LUAD has 99 train: 42 test, and PRAD has 96 train: 40 test
+
+4.2 k-NN with raw and filtered features 
+```{r}
+train_means <- colMeans(train_data)
+train_sds <- apply(train_data, 2, sd)
+
+raw_features <- names(train_sds[train_sds > 0])
+
+#Raw model
+train_raw <- scale(
+  train_data[, raw_features],
+  center = train_means[raw_features],
+  scale = train_sds[raw_features]
+)
+
+test_raw <- scale(
+  test_data[, raw_features],
+  center = train_means[raw_features],
+  scale = train_sds[raw_features]
+)
+
+set.seed(42)
+pred_raw <- class::knn(
+  train = train_raw,
+  test = test_raw,
+  cl = train_labels,
+  k = 5
+)
+
+accuracy_raw <- mean(pred_raw == test_labels)
+accuracy_raw
+
+#Filtered model
+train_vars <- apply(train_data, 2, var)
+filtered_features <- names(sort(train_vars, decreasing = TRUE))[1:50]
+
+train_filtered <- scale(
+  train_data[, filtered_features],
+  center = train_means[filtered_features],
+  scale = train_sds[filtered_features]
+)
+
+test_filtered <- scale(
+  test_data[, filtered_features],
+  center = train_means[filtered_features],
+  scale = train_sds[filtered_features]
+)
+
+set.seed(42)
+pred_filtered <- class::knn(
+  train = train_filtered,
+  test = test_filtered,
+  cl = train_labels,
+  k = 5
+)
+
+accuracy_filtered <- mean(pred_filtered == test_labels)
+accuracy_filtered
+
+#Accuracy for both models
+metrics <- data.frame(
+  Model = c("Raw", "Filtered"),
+  n_train = nrow(train_data),
+  n_test = nrow(test_data),
+  n_features = c(length(raw_features), length(filtered_features)),
+  k = 5,
+  accuracy = c(accuracy_raw, accuracy_filtered)
+)
+metrics
+write.csv(metrics, "results/knn_raw_vs_filtered_metrics.csv", row.names = FALSE)
+
+#Confusion tables
+confusion <- rbind(data.frame(Model = "Raw", as.data.frame(table(Actual = test_labels, Predicted = pred_raw))), 
+                   data.frame(Model = "Filtered", as.data.frame(table(Actual = test_labels, Predicted = pred_filtered)))
+)
+confusion
+write.csv(confusion, "results/knn_raw_vs_filtered_confusion.csv", row.names = FALSE)
+```
+The raw data produced an accuracy of ~0.996 while the filtered an accuracy of 1. The same split was needed for both models to esnure that any variation between the two samples was bsaed on the features and not based on one model having more or less training samples. One limitation that comes from using a single train/test evaluation is that using a different seed or evaluation might produce different results. This matters specifically as the two models have pretty similar accuracies and it depends on only a few differences between the two models. 
 
 
 
