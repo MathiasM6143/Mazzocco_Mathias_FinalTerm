@@ -251,6 +251,7 @@ pred_raw <- class::knn(
 accuracy_raw <- mean(pred_raw == test_labels)
 accuracy_raw
 
+
 #Filtered model
 train_vars <- apply(train_data, 2, var)
 filtered_features <- names(sort(train_vars, decreasing = TRUE))[1:50]
@@ -299,7 +300,28 @@ write.csv(confusion, "results/knn_raw_vs_filtered_confusion.csv", row.names = FA
 ```
 The raw data produced an accuracy of ~0.996 while the filtered an accuracy of 1. The same split was needed for both models to esnure that any variation between the two samples was bsaed on the features and not based on one model having more or less training samples. One limitation that comes from using a single train/test evaluation is that using a different seed or evaluation might produce different results. This matters specifically as the two models have pretty similar accuracies and it depends on only a few differences between the two models. 
 
+4.3 Visualize and interpret the kNN clusters
+```{r}
+library(patchwork)
 
+knn_df <- pca_df[rownames(test_data), c("PC1", "PC2")]
 
+knn_df$Actual <- test_labels
+knn_df$Raw <- pred_raw
+knn_df$Filtered <- pred_filtered
 
+make_knn_plot <- function(color_var, title) {
+  ggplot(knn_df, aes(PC1, PC2, color = .data[[color_var]])) + geom_point() + labs(title = title, color = "Cancer type") + theme_minimal()
+}
 
+p_raw <- make_knn_plot("Raw", "Raw model predictions")
+p_filtered <- make_knn_plot("Filtered", "Filtered model predictions")
+p_actual <- make_knn_plot("Actual", "actual cancer type")
+
+p_raw
+p_filtered
+p_actual
+
+plot_4.3 <- p_raw + p_filtered + p_actual
+plot_4.3
+```
