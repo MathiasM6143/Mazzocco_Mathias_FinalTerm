@@ -10,7 +10,7 @@ and k-NN classification using all features vs. the 50 highest-variance features.
 Needs the following R packages in addition to Pandoc that is included with Rstudio: 
 ggplot2, dplyr, class, caret, patchwork, rmarkdown, and knitr.
 
-#How to knit
+## How to knit
 Open the project (Mazzocco_Mathias_FinalTerm.Rproj) in Rstudio, open analysis.Rmd and click Knit
 on the top of the source window.
 
